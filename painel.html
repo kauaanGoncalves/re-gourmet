@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Re Gourmet · Painel</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:ital,wght@1,700&display=swap" rel="stylesheet">
+<style>
+:root{--p:#5a2d25;--a:#e0689a;--bg:#fff7fa;--tx:#2e1f1c;--mu:#8f7b78;--ln:#f0dce3}
+*{box-sizing:border-box}html,body{margin:0;overflow-x:hidden}
+body{font:16px/1.4 'DM Sans',sans-serif;background:var(--bg);color:var(--tx)}
+header{background:linear-gradient(160deg,#f7c4d8,#fff0f5);padding:calc(12px + env(safe-area-inset-top)) 18px 40px;font:italic 700 26px 'Playfair Display',serif;color:var(--p)}
+main{max-width:720px;margin:-26px auto 40px;padding:0 14px}
+.card{background:#fff;border:1px solid var(--ln);border-radius:20px;padding:16px;margin-bottom:12px}
+h2{margin:18px 4px 8px;font-size:20px}.card h2{margin:0 0 6px}small{color:var(--mu)}
+input,select{font:inherit;width:100%;min-width:0;padding:11px;border:1px solid var(--ln);border-radius:14px;background:#fffdfd}
+input[type=checkbox]{width:22px;height:22px;flex:none}
+.btn{background:var(--p);color:#fff;border:0;border-radius:14px;padding:13px;font:700 16px 'DM Sans',sans-serif;width:100%;cursor:pointer}
+.btn.s{background:#fbe9f0;color:var(--p);width:auto;padding:9px 14px;font-size:14px}.btn.d{color:#b3365a}
+.g{display:grid;gap:8px}.f{display:flex;gap:8px;align-items:center}.sb{justify-content:space-between}.w{flex-wrap:wrap}
+.tag{background:#fbe9f0;color:var(--p);border-radius:99px;padding:4px 12px;font-size:14px}.err{color:#b3365a}
+.r{border-top:1px solid var(--ln);padding:10px 0}
+</style></head>
+<body><header>Re Gourmet · Painel</header><main id="app"></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const C={supabaseUrl:'COLE_A_URL_DO_SUPABASE',supabaseKey:'COLE_A_CHAVE_ANON'};
+const sb=supabase.createClient(C.supabaseUrl,C.supabaseKey);
+const $=s=>document.querySelector(s),R=n=>'R$ '+Number(n).toFixed(2).replace('.',','),
+ esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
+ V=(w,n)=>w.querySelector('[name='+n+']').value,dmy=d=>d.split('-').reverse().join('/');
+const S=['novo','confirmado','em produção','pronto','entregue','cancelado'],KN={tamanho:'Tamanhos',massa:'Massas',recheio:'Recheios',cobertura:'Coberturas'};
+let me=null,ch=null;
+const beep=()=>{try{const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.frequency.value=880;o.start();o.stop(a.currentTime+.3)}catch{}};
+
+async function init(){const {data:{session}}=await sb.auth.getSession();
+ if(!session)return $('#app').innerHTML=`<div class=card><h2>Entrar</h2><small>Acesso restrito a vendedoras e administradores.</small>
+  <div class=g style="margin:12px 0"><input id=em type=email placeholder="E-mail"><input id=pw type=password placeholder="Senha"><label class=f><input type=checkbox id=sp>Mostrar senha</label><input id=nmv placeholder="Seu nome (só para solicitar cadastro)"></div>
+  <div class=f><button class=btn data-a=entrar>Entrar</button><button class="btn s" data-a=cad>Solicitar cadastro</button></div><p id=er class=err></p></div>`;
+ const {data}=await sb.from('staff').select('*').eq('user_id',session.user.id).maybeSingle();me=data;
+ if(!me||!me.approved)return $('#app').innerHTML=`<div class=card><h2>Aguardando aprovação</h2><p>Sua conta ainda não foi liberada pela responsável.</p><button class="btn s" data-a=sair>Sair</button></div>`;
+ if(!ch)ch=sb.channel('o').on('postgres_changes',{event:'*',schema:'public',table:'orders'},p=>{if(p.eventType=='INSERT')beep();draw()}).subscribe();
+ draw()}
+async function draw(){const adm=me.role=='admin',ed=adm||me.role=='seller';
+ const [a,o,c,s]=await Promise.all([sb.from('orders').select('*').order('delivery').order('created_at'),sb.from('options').select('*').order('price').order('name'),sb.from('config').select('*').maybeSingle(),adm?sb.from('staff').select('*').order('created_at'):{data:[]}]);
+ const all=a.data||[],fin=x=>['entregue','cancelado'].includes(x.status),open=all.filter(x=>!fin(x)),closed=all.filter(fin).slice(-30).reverse();
+ const oc=x=>{const w=(x.contact||'').replace(/\D/g,'');return `<div class=card style="${x.status=='cancelado'?'opacity:.55':''}"><div class="f sb w"><b>#${x.id.slice(0,6).toUpperCase()} · ${esc(x.customer)}</b><span class=tag>Entrega ${dmy(x.delivery)}</span></div>
+  <small>${esc(x.contact)}${w.length>=10?` · <a href="https://wa.me/${w.length<=11?'55'+w:w}">WhatsApp</a>`:''} · ${new Date(x.created_at).toLocaleString('pt-BR')}</small>
+  <p>${(x.items||[]).map(i=>esc(i.name)).join(' · ')}</p>${x.description?`<p><i>${esc(x.description)}</i></p>`:''}
+  <div class="f sb w"><span>Total <b>${R(x.total)}</b> · ${x.pay=='sinal'?'sinal':'valor total'} <b>${R(x.due)}</b></span><span class=tag style="background:${x.paid?'#dff3e6':'#fde8ee'}">${x.paid?'Pago':'Aguardando Pix'}</span></div>
+  ${ed?`<div class="f w" style="margin-top:10px"><select data-st="${x.id}" style="width:auto">${S.map(t=>`<option ${t==x.status?'selected':''}>${t}</option>`).join('')}</select><button class="btn s" data-a=paid data-id="${x.id}" data-v="${x.paid}">${x.paid?'Desfazer pago':'Marcar pago'}</button>${adm?`<button class="btn s d" data-a=delord data-id="${x.id}">Excluir</button>`:''}</div>`:''}</div>`};
+ const orow=x=>`<div class="r g" data-w><input name=nm value="${esc(x.name)}"><div class=f><input name=pr inputmode=decimal value="${x.price}" title="Preço"><button class="btn s" data-a=tog data-id="${x.id}" data-v="${x.available}">${x.available?'Ativo':'Oculto'}</button><button class="btn s" data-a=saveopt data-id="${x.id}">Salvar</button><button class="btn s d" data-a=delopt data-id="${x.id}">Excluir</button></div></div>`;
+ $('#app').innerHTML=`<div class="card f sb"><div><b>${esc(me.name||me.email)}</b><br><small>${{admin:'Administradora',seller:'Vendedora',view:'Somente visualizar'}[me.role]}</small></div><button class="btn s" data-a=sair>Sair</button></div>
+ <h2>Encomendas em andamento <span class=tag>${open.length}</span></h2><small style="margin:0 4px">Ordenadas pela data de entrega.</small>
+ ${open.map(oc).join('')||'<div class=card><b>Nenhuma encomenda por enquanto</b></div>'}
+ <h2>Encerradas (últimas 30)</h2>${closed.map(oc).join('')||'<small style="margin:4px">Nada por aqui ainda.</small>'}
+ ${adm?`<h2>Administração</h2><div class=card data-w><b>Pagamento e contato</b><div class=g style="margin-top:8px"><input name=pix placeholder="Chave Pix (celular: +5513999999999)" value="${esc(c.data?.pix||'')}"><input name=wa placeholder="WhatsApp da confeiteira (5513999999999)" value="${esc(c.data?.whatsapp||'')}"><input name=si type=number min=0 max=100 placeholder="Sinal (%)" value="${c.data?.sinal??50}"><button class="btn s" data-a=savecfg>Salvar</button></div></div>`:''}
+ ${ed?`<h2>Cardápio</h2><div class=card><small>Tamanho: preço do bolo. Demais itens: adicional (0 = incluso). "Oculto" some para a cliente.</small>${Object.keys(KN).map(k=>`<b style="display:block;margin-top:12px">${KN[k]}</b>${(o.data||[]).filter(x=>x.kind==k).map(orow).join('')}`).join('')}
+  <div class="r g" data-w><b>Novo item</b><select name=k>${Object.keys(KN).map(k=>`<option value=${k}>${KN[k]}</option>`).join('')}</select><input name=nm placeholder="Nome"><input name=pr inputmode=decimal placeholder="Preço"><button class="btn s" data-a=addopt>Adicionar</button></div></div>`:''}
+ ${adm?`<h2>Equipe</h2><div class=card>${(s.data||[]).map(x=>`<div class="r g" data-w><span>${esc(x.name||'')} <small>${esc(x.email||'')}</small></span><div class="f w"><select name=r style="width:auto">${['view','seller','admin'].map(r=>`<option value=${r} ${x.role==r?'selected':''}>${{view:'Somente visualizar',seller:'Vendedora',admin:'Administradora'}[r]}</option>`).join('')}</select><label class=f><input type=checkbox name=ap ${x.approved?'checked':''}>Aprovada</label><button class="btn s" data-a=savestaff data-id="${x.user_id}">Salvar</button></div></div>`).join('')}</div>`:''}`}
+
+const A={
+ async entrar(){const {error}=await sb.auth.signInWithPassword({email:$('#em').value,password:$('#pw').value});error?$('#er').textContent='E-mail ou senha incorretos.':init()},
+ async cad(){const {error}=await sb.auth.signUp({email:$('#em').value,password:$('#pw').value,options:{data:{name:$('#nmv').value}}});$('#er').textContent=error?error.message:'Cadastro solicitado. Aguarde a aprovação.'},
+ async sair(){await sb.auth.signOut();me=null;init()},
+ async paid(a){await sb.from('orders').update({paid:a.dataset.v!='true'}).eq('id',a.dataset.id);draw()},
+ async delord(a){if(!confirm('Excluir esta encomenda de vez? Não dá para desfazer.'))return;await sb.from('orders').delete().eq('id',a.dataset.id);draw()},
+ async tog(a){await sb.from('options').update({available:a.dataset.v!='true'}).eq('id',a.dataset.id);draw()},
+ async saveopt(a){const w=a.closest('[data-w]');await sb.from('options').update({name:V(w,'nm').trim(),price:+V(w,'pr').replace(',','.')||0}).eq('id',a.dataset.id);draw()},
+ async delopt(a){if(!confirm('Excluir este item do cardápio?'))return;await sb.from('options').delete().eq('id',a.dataset.id);draw()},
+ async addopt(a){const w=a.closest('[data-w]');if(!V(w,'nm').trim())return;await sb.from('options').insert({kind:V(w,'k'),name:V(w,'nm').trim(),price:+V(w,'pr').replace(',','.')||0});draw()},
+ async savecfg(a){const w=a.closest('[data-w]');await sb.from('config').update({pix:V(w,'pix').trim(),whatsapp:V(w,'wa').replace(/\D/g,''),sinal:Math.min(100,Math.max(0,+V(w,'si')||0))}).eq('id',1);a.textContent='Salvo ✓'},
+ async savestaff(a){const w=a.closest('[data-w]');await sb.from('staff').update({role:V(w,'r'),approved:w.querySelector('[name=ap]').checked}).eq('user_id',a.dataset.id);a.textContent='Salvo ✓'}};
+document.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(a)A[a.dataset.a](a)});
+document.addEventListener('change',async e=>{const t=e.target;
+ if(t.id=='sp')return $('#pw').type=t.checked?'text':'password';
+ if(t.dataset.st){await sb.from('orders').update({status:t.value}).eq('id',t.dataset.st);draw()}});
+init();
+</script></body></html>

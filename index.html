@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#5a2d25">
+<title>Re Gourmet | Faça sua encomenda</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:ital,wght@1,700&display=swap" rel="stylesheet">
+<style>
+:root{--p:#5a2d25;--a:#e0689a;--bg:#fff7fa;--tx:#2e1f1c;--mu:#8f7b78;--ln:#f0dce3}
+*{box-sizing:border-box}html,body{margin:0;overflow-x:hidden}
+body{font:16px/1.4 'DM Sans',sans-serif;background:var(--bg);color:var(--tx)}
+header{background:linear-gradient(160deg,#f7c4d8,#fff0f5);padding:calc(14px + env(safe-area-inset-top)) 18px 52px;text-align:center}
+header img{height:110px;border-radius:50%}header p{margin:4px 0 0;font:italic 700 22px 'Playfair Display',serif;color:var(--p)}
+main{max-width:640px;margin:-34px auto 40px;padding:0 14px}
+.card{background:#fff;border:1px solid var(--ln);border-radius:20px;padding:16px;margin-bottom:12px}
+h2{margin:0 0 4px;font-size:20px}small{color:var(--mu)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.tile{border:2px solid var(--ln);border-radius:16px;background:#fff;padding:12px;font:700 16px 'DM Sans',sans-serif;color:var(--tx);text-align:left;cursor:pointer}
+.tile small{display:block;font-weight:500}.tile.on{border-color:var(--a);background:#fff0f6}
+input,textarea{font:inherit;width:100%;min-width:0;padding:12px;border:1px solid var(--ln);border-radius:14px;background:#fffdfd}
+.btn{display:block;text-align:center;text-decoration:none;background:var(--p);color:#fff;border:0;border-radius:16px;padding:15px;font:700 17px 'DM Sans',sans-serif;width:100%;cursor:pointer}
+.btn.s{background:#fbe9f0;color:var(--p)}
+.g{display:grid;gap:8px}.row{display:flex;justify-content:space-between;gap:10px;padding:8px 0}.tot{font-weight:700;color:var(--p);font-size:20px}.err{color:#b3365a}
+.totem body,.totem{font-size:22px}.totem main{max-width:900px}.totem .tile{padding:18px;font-size:20px}.totem .btn{padding:22px;font-size:24px}
+</style></head>
+<body><header id="hd"></header><main id="app"></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+// ===== CONFIGURAÇÃO DA LOJA (troque só aqui para outra loja) =====
+const C={nome:'Re Gourmet',slogan:'Gostinho de saber',logo:'logo.png',cor:'#5a2d25',cor2:'#e0689a',
+ pixNome:'Re Gourmet',cidade:'SUA CIDADE',
+ autoWhats:false, // true = abre o WhatsApp direto ao enviar (a cliente não vê o Pix na tela)
+ supabaseUrl:'COLE_A_URL_DO_SUPABASE',supabaseKey:'COLE_A_CHAVE_ANON'};
+// ================================================================
+document.documentElement.style.setProperty('--p',C.cor);document.documentElement.style.setProperty('--a',C.cor2);
+const T=location.hash=='#totem';if(T)document.documentElement.classList.add('totem');
+const sb=supabase.createClient(C.supabaseUrl,C.supabaseKey);
+const $=s=>document.querySelector(s),R=n=>'R$ '+Number(n).toFixed(2).replace('.',','),
+ esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const K=[['tamanho','Tamanho do bolo',1],['massa','Massa',1],['recheio','Recheio',1],['cobertura','Cobertura',0]];
+let opts=[],sinal=50,st={sel:{},nm:'',ct:'',ds:'',dt:'',pay:'sinal'};
+$('#hd').innerHTML=`<img src="${C.logo}" alt="${esc(C.nome)}" onerror="this.remove()"><p>${esc(C.slogan)}</p>`;
+
+function pix(key,val,nome,cidade){const f=(i,v)=>i+String(v.length).padStart(2,'0')+v,a=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9 ]/g,'').toUpperCase().trim();key=key.trim();
+ let s=f('00','01')+f('01','11')+f('26',f('00','br.gov.bcb.pix')+f('01',key))+f('52','0000')+f('53','986')+f('54',Number(val).toFixed(2))+f('58','BR')+f('59',a(nome).slice(0,25))+f('60',a(cidade).slice(0,15))+f('62',f('05','***'))+'6304';
+ let c=0xFFFF;for(const ch of s){c^=ch.charCodeAt(0)<<8;for(let i=0;i<8;i++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xFFFF}
+ return s+c.toString(16).toUpperCase().padStart(4,'0')}
+async function load(){const [a,b]=await Promise.all([sb.from('options').select('*').eq('available',true).order('price'),sb.rpc('public_config')]);
+ opts=a.data||[];sinal=b.data?.sinal??50;if(a.error)$('#app').innerHTML='<div class=card><b>Não foi possível carregar o cardápio.</b><br><small>Tente de novo em instantes.</small></div>'}
+const total=()=>Object.values(st.sel).reduce((s,id)=>s+(+(opts.find(o=>o.id==id)||{}).price||0),0);
+const part=()=>Math.round(total()*sinal)/100,due=()=>st.pay=='sinal'?part():total();
+
+function draw(){
+ $('#app').innerHTML=`<div class=card><h2>Seus dados</h2><div class=g style="margin-top:10px"><input id=nm placeholder="Seu nome" value="${esc(st.nm)}"><input id=ct placeholder="Telefone ou e-mail" value="${esc(st.ct)}"></div></div>
+ ${K.map(([k,t,req])=>`<div class=card><h2>${t}</h2><small>${req?'Escolha 1':'Opcional'}</small><div class=tiles>${opts.filter(o=>o.kind==k).map(o=>`<button class="tile ${st.sel[k]==o.id?'on':''}" data-a=opt data-k="${k}" data-id="${o.id}">${esc(o.name)}<small>${k=='tamanho'?R(o.price):(+o.price?'+'+R(o.price):'incluso')}</small></button>`).join('')||'<small>Em breve</small>'}</div></div>`).join('')}
+ <div class=card><h2>Conte como você imagina o bolo</h2><textarea id=ds rows=4 placeholder="Tema, frase, cores, decoração...">${esc(st.ds)}</textarea>
+ <h2 style="margin-top:14px">Data da entrega ou retirada</h2><input id=dt type=date min="${new Date().toLocaleDateString('sv')}" value="${st.dt}"></div>
+ <div class=card><h2>Pagamento</h2><div class=tiles><button class="tile ${st.pay=='sinal'?'on':''}" data-a=pay data-v=sinal>Sinal de ${sinal}%<small>${R(part())} agora</small></button><button class="tile ${st.pay=='total'?'on':''}" data-a=pay data-v=total>Valor total<small>${R(total())}</small></button></div>
+ <div class="row tot"><span>Total do pedido</span><span>${R(total())}</span></div><div class=row><span>Pagar agora (Pix)</span><b>${R(due())}</b></div>
+ <button class=btn data-a=send>Enviar encomenda</button><p id=er class=err></p></div>`}
+
+function done(d){const code=d.pix?pix(d.pix,d.due,C.pixNome,C.cidade):'',id=d.id.slice(0,6).toUpperCase(),
+ items=Object.values(st.sel).map(i=>opts.find(o=>o.id==i)?.name).filter(Boolean),dd=st.dt.split('-').reverse().join('/');
+ const msg=`Olá! Fiz a encomenda #${id} na ${C.nome}.\nNome: ${st.nm}\nBolo: ${items.join(' · ')}\nEntrega: ${dd}\nTotal: ${R(d.total)}\n${st.pay=='sinal'?'Sinal ('+d.sinal+'%)':'Valor total'}: ${R(d.due)} via Pix${st.ds?'\nPedido: '+st.ds:''}`;
+ const wa=d.whats?`https://wa.me/${String(d.whats).replace(/\D/g,'')}?text=${encodeURIComponent(msg)}`:'';
+ let q='';if(code){const g=qrcode(0,'M');g.addData(code);g.make();q=g.createSvgTag({cellSize:6,margin:0,scalable:true})}
+ $('#app').innerHTML=`<div class=card style="text-align:center"><h2>Encomenda enviada! 🎂</h2><p>Pedido <b>#${id}</b> · pague <b>${R(d.due)}</b> agora${st.pay=='sinal'?` (sinal de ${d.sinal}%)`:''}.</p>
+ ${q?`<div style="width:240px;margin:0 auto">${q}</div><textarea id=cp rows=3 readonly style="margin-top:10px">${code}</textarea><button class="btn s" style="margin-top:8px" data-a=copy>Copiar Pix copia e cola</button>`:'<p>A confeiteira vai combinar o pagamento com você.</p>'}
+ ${wa?`<a class=btn style="margin-top:12px" href="${wa}">Confirmar no WhatsApp</a>`:''}
+ <button class="btn s" style="margin-top:10px" data-a=novo>Fazer outra encomenda</button></div>`;
+ if(C.autoWhats&&wa&&!T)location.href=wa;if(T)setTimeout(()=>location.reload(),60000)}
+
+const A={
+ opt(a){const k=a.dataset.k,req=K.find(x=>x[0]==k)[2];st.sel[k]=(st.sel[k]==a.dataset.id&&!req)?undefined:a.dataset.id;if(!st.sel[k])delete st.sel[k];draw()},
+ pay(a){st.pay=a.dataset.v;draw()},copy(){$('#cp').select();navigator.clipboard?.writeText($('#cp').value)},
+ novo(){st={sel:{},nm:'',ct:'',ds:'',dt:'',pay:'sinal'};draw();scrollTo(0,0)},
+ async send(){const e=$('#er');
+  if(st.nm.trim().length<2||st.ct.trim().length<5)return e.textContent='Preencha seu nome e um telefone ou e-mail.';
+  if(K.some(k=>k[2]&&!st.sel[k[0]]))return e.textContent='Escolha tamanho, massa e recheio.';
+  if(!st.dt)return e.textContent='Escolha a data da entrega.';
+  const {data,error}=await sb.rpc('place_order',{p_name:st.nm,p_contact:st.ct,p_opts:Object.values(st.sel),p_desc:st.ds,p_date:st.dt,p_pay:st.pay});
+  error?e.textContent='Não foi possível enviar. Confira a data e tente de novo.':done(data)}};
+document.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(a)A[a.dataset.a](a)});
+document.addEventListener('input',e=>{const m={nm:'nm',ct:'ct',ds:'ds'}[e.target.id];if(m)st[m]=e.target.value});
+document.addEventListener('change',e=>{if(e.target.id=='dt')st.dt=e.target.value});
+if(T){let t;const r=()=>{clearTimeout(t);t=setTimeout(()=>location.reload(),120000)};addEventListener('pointerdown',r);r()}
+load().then(()=>{if(opts.length||!$('#app').innerHTML)draw()});
+</script></body></html>
