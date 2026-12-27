@@ -21,6 +21,7 @@ input,textarea{font:inherit;width:100%;min-width:0;padding:12px;border:1px solid
 .btn.s{background:#fbe9f0;color:var(--p)}
 .g{display:grid;gap:8px}.row{display:flex;justify-content:space-between;gap:10px;padding:8px 0}.tot{font-weight:700;color:var(--p);font-size:20px}.err{color:#b3365a}
 .totem body,.totem{font-size:22px}.totem main{max-width:900px}.totem .tile{padding:18px;font-size:20px}.totem .btn{padding:22px;font-size:24px}
+.th{display:block;width:72px;height:72px;border-radius:16px;object-fit:cover;background:#fbe9f0;margin-bottom:8px}
 </style></head>
 <body><header id="hd"></header><main id="app"></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -47,7 +48,7 @@ const part=()=>Math.round(total()*sinal)/100,due=()=>st.pay=='sinal'?part():tota
 
 function draw(){
  $('#app').innerHTML=`<div class=card><h2>Seus dados</h2><div class=g style="margin-top:10px"><input id=nm placeholder="Seu nome" value="${esc(st.nm)}"><input id=ct placeholder="Telefone ou e-mail" value="${esc(st.ct)}"></div></div>
- ${K.map(([k,t,req])=>`<div class=card><h2>${t}</h2><small>${req?'Escolha 1':'Opcional'}</small><div class=tiles>${opts.filter(o=>o.kind==k).map(o=>`<button class="tile ${st.sel[k]==o.id?'on':''}" data-a=opt data-k="${k}" data-id="${o.id}">${esc(o.name)}<small>${o.detail?esc(o.detail)+' · ':''}${k=='tamanho'?R(o.price):(+o.price?'+'+R(o.price):'incluso')}</small></button>`).join('')||'<small>Em breve</small>'}</div></div>`).join('')}
+ ${K.map(([k,t,req])=>`<div class=card><h2>${t}</h2><small>${req?'Escolha 1':'Opcional'}</small><div class=tiles>${opts.filter(o=>o.kind==k).map(o=>`<button class="tile ${st.sel[k]==o.id?'on':''}" data-a=opt data-k="${k}" data-id="${o.id}"><img class=th src="${esc(o.image||C.logo)}" alt="">${esc(o.name)}<small>${o.detail?esc(o.detail)+' · ':''}${k=='tamanho'?R(o.price):(+o.price?'+'+R(o.price):'incluso')}</small></button>`).join('')||'<small>Em breve</small>'}</div></div>`).join('')}
  <div class=card><h2>Conte como você imagina o bolo</h2><textarea id=ds rows=4 placeholder="Tema, frase, cores, decoração...">${esc(st.ds)}</textarea>
  <h2 style="margin-top:14px">Data da entrega ou retirada</h2><input id=dt type=date min="${new Date().toLocaleDateString('sv')}" value="${st.dt}"></div>
  <div class=card><h2>Pagamento</h2><div class=tiles><button class="tile ${st.pay=='sinal'?'on':''}" data-a=pay data-v=sinal>Sinal de ${sinal}%<small>${R(part())} agora</small></button><button class="tile ${st.pay=='total'?'on':''}" data-a=pay data-v=total>Valor total<small>${R(total())}</small></button></div>
@@ -81,4 +82,3 @@ document.addEventListener('change',e=>{if(e.target.id=='dt')st.dt=e.target.value
 if(T){let t;const r=()=>{clearTimeout(t);t=setTimeout(()=>location.reload(),120000)};addEventListener('pointerdown',r);r()}
 load().then(()=>{if(opts.length||!$('#app').innerHTML)draw()});
 </script></body></html>
-
