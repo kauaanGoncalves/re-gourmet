@@ -18,6 +18,7 @@ input[type=checkbox]{width:22px;height:22px;flex:none}
 .btn.s{background:#fbe9f0;color:var(--p);width:auto;padding:9px 14px;font-size:14px}
 .g{display:grid;gap:8px}.f{display:flex;gap:8px;align-items:center}.sb{justify-content:space-between}.w{flex-wrap:wrap}
 .tag{background:#fbe9f0;color:var(--p);border-radius:99px;padding:4px 12px;font-size:14px}.err{color:#b3365a}
+.it{display:inline-flex;align-items:center;gap:6px;margin:0 10px 6px 0}.th2{width:34px;height:34px;border-radius:9px;object-fit:cover;background:#fbe9f0;flex:none}
 </style></head>
 <body><header>Re Gourmet · Encomendas</header><main id="app"></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -41,7 +42,7 @@ async function draw(){const {data}=await sb.from('orders').select('*').order('de
  const all=data||[],fin=x=>['entregue','cancelado'].includes(x.status),open=all.filter(x=>!fin(x)),closed=all.filter(fin).slice(-30).reverse();
  const oc=x=>`<div class=card style="${x.status=='cancelado'?'opacity:.55':''}"><div class="f sb w"><b>#${x.id.slice(0,6).toUpperCase()} · ${esc(x.customer)}</b><span class=tag>Entrega ${dmy(x.delivery)}</span></div>
   <small>${esc(x.contact)} · ${new Date(x.created_at).toLocaleString('pt-BR')}</small>
-  <p>${(x.items||[]).map(i=>esc(i.name)+(i.detail?' ('+esc(i.detail)+')':'')).join(' · ')}</p>${x.description?`<p><i>${esc(x.description)}</i></p>`:''}
+  <p>${(x.items||[]).map(i=>`<span class=it><img class=th2 src="${esc(i.image||C.logo)}" alt="">${esc(i.name)}${i.detail?' ('+esc(i.detail)+')':''}</span>`).join('')}</p>${x.description?`<p><i>${esc(x.description)}</i></p>`:''}
   <div class="f sb w"><span>Total <b>${R(x.total)}</b> · ${x.pay=='sinal'?'sinal':'valor total'} <b>${R(x.due)}</b></span><span><span class=tag>${esc(x.status)}</span> <span class=tag style="background:${x.paid?'#dff3e6':'#fde8ee'}">${x.paid?'Pago':'Aguardando Pix'}</span></span></div></div>`;
  $('#app').innerHTML=`<div class="card f sb"><div><b>${esc(me.name||me.email)}</b><br><small>Somente visualização</small></div><button class="btn s" data-a=sair>Sair</button></div>
  <h2>Em andamento <span class=tag>${open.length}</span></h2><small style="margin:0 4px">Ordenadas pela data de entrega.</small>
