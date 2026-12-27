@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#5a2d25">
+<title>Re Gourmet · Totem</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:ital,wght@1,700&display=swap" rel="stylesheet">
+<style>
+:root{--p:#5a2d25;--a:#e0689a;--bg:#fff7fa;--tx:#2e1f1c;--mu:#8f7b78;--ln:#f0dce3}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden}
+body{font:22px/1.3 'DM Sans',sans-serif;background:var(--bg);color:var(--tx);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#app{height:100dvh;display:flex;flex-direction:column}
+.hd{background:linear-gradient(160deg,#f7c4d8,#fff0f5);padding:12px 28px;display:flex;align-items:center;gap:16px;font:italic 700 32px 'Playfair Display',serif;color:var(--p)}.hd img{height:68px;border-radius:50%}
+.pg{height:8px;background:var(--ln)}.pg i{display:block;height:100%;background:var(--a);transition:width .3s}
+.main{flex:1;overflow:auto;padding:24px 28px}
+h1{margin:0 0 8px;font:italic 700 44px/1.1 'Playfair Display',serif}h2{margin:0 0 6px;font-size:34px}p.s{margin:0 0 18px;color:var(--mu)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.tile{min-height:110px;border:3px solid var(--ln);border-radius:24px;background:#fff;font:700 24px 'DM Sans',sans-serif;color:var(--tx);padding:16px;cursor:pointer;text-align:left}
+.tile small{display:block;font:500 18px 'DM Sans',sans-serif;color:var(--mu);margin-top:4px}.tile.on{border-color:var(--a);background:#fff0f6}
+.bar{display:flex;gap:14px;align-items:center;padding:16px 28px;background:#fff;border-top:1px solid var(--ln)}
+.btn{border:0;border-radius:20px;background:var(--p);color:#fff;font:700 26px 'DM Sans',sans-serif;padding:20px 32px;cursor:pointer}.btn.s{background:#fbe9f0;color:var(--p)}.btn:disabled{opacity:.4}
+.tot{margin-left:auto;font-size:32px;font-weight:700;color:var(--p)}
+input,textarea{font:inherit;width:100%;padding:20px;border:3px solid var(--ln);border-radius:20px;font-size:28px;user-select:text;-webkit-user-select:text}
+.c{text-align:center}.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--ln)}
+</style></head>
+<body><div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="config.js"></script>
+<script>
+document.documentElement.style.setProperty('--p',C.cor);document.documentElement.style.setProperty('--a',C.cor2);
+const sb=supabase.createClient(C.supabaseUrl,C.supabaseKey);
+const $=s=>document.querySelector(s),R=n=>'R$ '+Number(n).toFixed(2).replace('.',','),
+ esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const steps=['ini','tamanho','massa','recheio','cobertura','desc','data','dados','pag','met','fim'];
+const ttl={tamanho:['Qual o tamanho do bolo?','Toque para escolher'],massa:['Qual a massa?','Toque para escolher'],recheio:['Qual o recheio?','Toque para escolher'],cobertura:['Quer cobertura?','Opcional']};
+let opts=[],sinal=50,fail=false,idle;const fresh=()=>({s:0,sel:{},ds:'',dt:'',nm:'',ct:'',pay:'sinal'});let st=fresh();
+
+function pix(key,val,nome,cidade){const f=(i,v)=>i+String(v.length).padStart(2,'0')+v,a=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9 ]/g,'').toUpperCase().trim();key=key.trim();
+ let s=f('00','01')+f('01','11')+f('26',f('00','br.gov.bcb.pix')+f('01',key))+f('52','0000')+f('53','986')+f('54',Number(val).toFixed(2))+f('58','BR')+f('59',a(nome).slice(0,25))+f('60',a(cidade).slice(0,15))+f('62',f('05','***'))+'6304';
+ let c=0xFFFF;for(const ch of s){c^=ch.charCodeAt(0)<<8;for(let i=0;i<8;i++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xFFFF}
+ return s+c.toString(16).toUpperCase().padStart(4,'0')}
+async function load(){const [a,b]=await Promise.all([sb.from('options').select('*').eq('available',true).order('price'),sb.rpc('public_config')]);
+ fail=!!a.error||!(a.data||[]).length;opts=a.data||[];sinal=b.data?.sinal??50}
+const total=()=>Object.values(st.sel).reduce((s,id)=>s+(+(opts.find(o=>o.id==id)||{}).price||0),0);
+const part=()=>Math.round(total()*sinal)/100,due=()=>st.pay=='sinal'?part():total();
+const items=()=>Object.values(st.sel).map(i=>opts.find(o=>o.id==i)).filter(Boolean);
+const valid=()=>{const s=steps[st.s];return s=='data'?!!st.dt:s=='dados'?st.nm.trim().length>1&&st.ct.trim().length>4:true};
+const rst=()=>{clearTimeout(idle);if(st.s>0)idle=setTimeout(()=>A.novo(),steps[st.s]=='fim'?60000:90000)};
+
+function draw(){const s=steps[st.s],pgw=Math.min(100,st.s/(steps.length-2)*100);
+ const hd=`<div class=hd><img src="${C.logo}" alt="" onerror="this.remove()">${esc(C.nome)}</div><div class=pg><i style="width:${pgw}%"></i></div>`;
+ if(fail)return $('#app').innerHTML=`${hd}<div class="main c"><h2>Sem conexão com o cardápio.</h2><p class=s>Chame um atendente.</p><button class=btn data-a=novo>Tentar de novo</button></div>`;
+ if(s=='ini')return $('#app').innerHTML=`${hd}<div class="main c" style="display:flex;flex-direction:column;justify-content:center;align-items:center;gap:24px"><h1 style="font-size:60px">Monte o seu bolo<br><em style="color:var(--a)">do seu jeito</em></h1><p class=s>${esc(C.slogan)}</p><button class=btn style="font-size:34px;padding:28px 70px" data-a=start>Toque para começar</button></div>`;
+ if(s=='fim'){const r=st.res,id=r.id.slice(0,6).toUpperCase(),code=r.m=='pix'&&r.pix?pix(r.pix,r.due,C.pixNome,C.cidade):'';let q='';
+  if(code){const g=qrcode(0,'M');g.addData(code);g.make();q=g.createSvgTag({cellSize:6,margin:0,scalable:true})}
+  $('#app').innerHTML=`${hd}<div class="main c"><h1>Encomenda enviada! 🎂</h1><p style="font-size:30px">Número do pedido: <b style="font-size:60px;color:var(--p)">#${id}</b></p>
+  <p>Retirada/entrega em <b>${st.dt.split('-').reverse().join('/')}</b> · Total ${R(r.total)}</p>
+  ${q?`<p>Pague <b>${R(r.due)}</b> agora: aponte a câmera do app do seu banco.</p><div style="width:280px;margin:0 auto">${q}</div>`:`<p>Pague <b>${R(r.due)}</b> no balcão, informando o número do pedido.</p>`}
+  <button class="btn s" style="margin-top:20px" data-a=novo>Novo pedido</button></div>`;rst();return}
+ let b='',nx='Continuar';
+ if(ttl[s]){b=`<h2>${ttl[s][0]}</h2><p class=s>${ttl[s][1]}</p><div class=tiles>${opts.filter(o=>o.kind==s).map(o=>`<button class="tile ${st.sel[s]==o.id?'on':''}" data-a=opt data-k="${s}" data-id="${o.id}">${esc(o.name)}<small>${o.detail?esc(o.detail)+' · ':''}${s=='tamanho'?R(o.price):(+o.price?'+'+R(o.price):'incluso')}</small></button>`).join('')||'<p>Em breve</p>'}</div>`;
+  nx=s=='cobertura'?(st.sel[s]?'Continuar':'Sem cobertura'):''}
+ if(s=='desc'){b=`<h2>Conte como você imagina o bolo</h2><p class=s>Tema, frase, cores, decoração. Pode pular.</p><textarea id=ds rows=5 placeholder="Ex.: bolo de aniversário, tema unicórnio, escrito 'Parabéns Ana'">${esc(st.ds)}</textarea>`}
+ if(s=='data')b=`<h2>Para quando é o bolo?</h2><p class=s>Data da entrega ou retirada</p><input id=dt type=date min="${new Date().toLocaleDateString('sv')}" value="${st.dt}">`;
+ if(s=='dados')b=`<h2>Quase lá! Seus dados</h2><p class=s>Para avisarmos sobre o seu pedido</p><div style="display:grid;gap:14px"><input id=nm placeholder="Seu nome" value="${esc(st.nm)}" autocomplete=off><input id=ct placeholder="Telefone ou e-mail" value="${esc(st.ct)}" autocomplete=off></div>`;
+ if(s=='pag'){b=`<h2>Sinal ou valor total?</h2><p class=s>Total do pedido: ${R(total())}</p><div class=tiles><button class=tile data-a=pay data-v=sinal>Sinal de ${sinal}%<small>${R(part())} agora</small></button><button class=tile data-a=pay data-v=total>Valor total<small>${R(total())} agora</small></button></div>`;nx=''}
+ if(s=='met'){b=`<h2>Confira e escolha como pagar</h2>${items().map(o=>`<div class=row><span>${esc(o.name)}${o.detail?` <small>(${esc(o.detail)})</small>`:''}</span><span>${o.kind=='tamanho'?R(o.price):(+o.price?'+'+R(o.price):'')}</span></div>`).join('')}
+  <div class=row><span>Entrega/retirada</span><b>${st.dt.split('-').reverse().join('/')}</b></div><div class=row><span>Total</span><b>${R(total())}</b></div><div class=row style="color:var(--p);font-size:30px"><b>Pagar agora (${st.pay=='sinal'?'sinal '+sinal+'%':'total'})</b><b>${R(due())}</b></div>
+  <div class=tiles style="margin-top:18px"><button class=tile data-a=met data-v=pix>Pix<small>QR code na tela</small></button><button class=tile data-a=met data-v=balcao>Pagar no balcão<small>Cartão ou dinheiro</small></button></div>`;nx=''}
+ $('#app').innerHTML=`${hd}<div class=main>${b}</div><div class=bar>${st.s>1?'<button class="btn s" data-a=back>← Voltar</button>':''}<span class=tot>${R(total())}</span>${nx?`<button class=btn data-a=next ${valid()?'':'disabled'}>${nx} →</button>`:''}</div>`;
+ const f=$('#nm')||$('#ds');if(f)f.focus();rst()}
+
+async function enviar(m){const tag='[TOTEM · '+(m=='pix'?'Pix na tela':'pagar no balcão')+'] ';
+ const {data,error}=await sb.rpc('place_order',{p_name:st.nm,p_contact:st.ct,p_opts:Object.values(st.sel),p_desc:tag+st.ds,p_date:st.dt,p_pay:st.pay});
+ if(error)return alert('Não foi possível enviar a encomenda. Chame um atendente.');
+ st.res={...data,m};st.s=steps.indexOf('fim');draw()}
+const A={
+ async start(){await load();st=fresh();st.s=1;draw()},
+ async novo(){await load();st=fresh();draw()},
+ opt(a){const k=a.dataset.k;if(k=='cobertura'&&st.sel[k]==a.dataset.id)delete st.sel[k];else{st.sel[k]=a.dataset.id;if(k!='cobertura')st.s++}draw()},
+ back(){st.s--;draw()},next(){st.s++;draw()},pay(a){st.pay=a.dataset.v;st.s++;draw()},met(a){enviar(a.dataset.v)}};
+document.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(a)A[a.dataset.a](a)});
+document.addEventListener('input',e=>{const m={ds:'ds',nm:'nm',ct:'ct'}[e.target.id];if(m)st[m]=e.target.value;const n=$('[data-a=next]');if(n)n.disabled=!valid()});
+document.addEventListener('change',e=>{if(e.target.id=='dt'){st.dt=e.target.value;const n=$('[data-a=next]');if(n)n.disabled=!valid()}});
+addEventListener('pointerdown',rst);
+load().then(draw);
+</script></body></html>
