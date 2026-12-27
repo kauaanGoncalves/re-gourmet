@@ -19,6 +19,7 @@ input[type=checkbox]{width:22px;height:22px;flex:none}
 .g{display:grid;gap:8px}.f{display:flex;gap:8px;align-items:center}.sb{justify-content:space-between}.w{flex-wrap:wrap}
 .tag{background:#fbe9f0;color:var(--p);border-radius:99px;padding:4px 12px;font-size:14px}.err{color:#b3365a}
 .r{border-top:1px solid var(--ln);padding:10px 0}
+.it{display:inline-flex;align-items:center;gap:6px;margin:0 10px 6px 0}.th2{width:34px;height:34px;border-radius:9px;object-fit:cover;background:#fbe9f0;flex:none}.th{width:56px;height:56px;border-radius:14px;object-fit:cover;background:#fbe9f0;flex:none}label.btn{cursor:pointer}
 </style></head>
 <body><header>Re Gourmet · Painel</header><main id="app"></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -45,10 +46,10 @@ async function draw(){const adm=me.role=='admin',ed=adm||me.role=='seller';
  const all=a.data||[],fin=x=>['entregue','cancelado'].includes(x.status),open=all.filter(x=>!fin(x)),closed=all.filter(fin).slice(-30).reverse();
  const oc=x=>{const w=(x.contact||'').replace(/\D/g,'');return `<div class=card style="${x.status=='cancelado'?'opacity:.55':''}"><div class="f sb w"><b>#${x.id.slice(0,6).toUpperCase()} · ${esc(x.customer)}</b><span class=tag>Entrega ${dmy(x.delivery)}</span></div>
   <small>${esc(x.contact)}${w.length>=10?` · <a href="https://wa.me/${w.length<=11?'55'+w:w}">WhatsApp</a>`:''} · ${new Date(x.created_at).toLocaleString('pt-BR')}</small>
-  <p>${(x.items||[]).map(i=>esc(i.name)+(i.detail?' ('+esc(i.detail)+')':'')).join(' · ')}</p>${x.description?`<p><i>${esc(x.description)}</i></p>`:''}
+  <p>${(x.items||[]).map(i=>`<span class=it><img class=th2 src="${esc(i.image||C.logo)}" alt="">${esc(i.name)}${i.detail?' ('+esc(i.detail)+')':''}</span>`).join('')}</p>${x.description?`<p><i>${esc(x.description)}</i></p>`:''}
   <div class="f sb w"><span>Total <b>${R(x.total)}</b> · ${x.pay=='sinal'?'sinal':'valor total'} <b>${R(x.due)}</b></span><span class=tag style="background:${x.paid?'#dff3e6':'#fde8ee'}">${x.paid?'Pago':'Aguardando Pix'}</span></div>
   ${ed?`<div class="f w" style="margin-top:10px"><select data-st="${x.id}" style="width:auto">${S.map(t=>`<option ${t==x.status?'selected':''}>${t}</option>`).join('')}</select><button class="btn s" data-a=paid data-id="${x.id}" data-v="${x.paid}">${x.paid?'Desfazer pago':'Marcar pago'}</button>${adm?`<button class="btn s d" data-a=delord data-id="${x.id}">Excluir</button>`:''}</div>`:''}</div>`};
- const orow=x=>`<div class="r g" data-w><input name=nm value="${esc(x.name)}">${x.kind=='tamanho'?`<input name=dt placeholder="Dimensão (ex.: 20 cm · até 10 fatias)" value="${esc(x.detail||'')}">`:''}<div class=f><input name=pr inputmode=decimal value="${x.price}" title="Preço"><button class="btn s" data-a=tog data-id="${x.id}" data-v="${x.available}">${x.available?'Ativo':'Oculto'}</button><button class="btn s" data-a=saveopt data-id="${x.id}">Salvar</button><button class="btn s d" data-a=delopt data-id="${x.id}">Excluir</button></div></div>`;
+ const orow=x=>`<div class="r g" data-w><div class=f><img class=th src="${esc(x.image||C.logo)}" alt=""><label class="btn s">${x.image?'Trocar foto':'Adicionar foto'}<input type=file accept="image/*" data-up="${x.id}" hidden></label></div><input name=nm value="${esc(x.name)}">${x.kind=='tamanho'?`<input name=dt placeholder="Dimensão (ex.: 20 cm · até 10 fatias)" value="${esc(x.detail||'')}">`:''}<div class=f><input name=pr inputmode=decimal value="${x.price}" title="Preço"><button class="btn s" data-a=tog data-id="${x.id}" data-v="${x.available}">${x.available?'Ativo':'Oculto'}</button><button class="btn s" data-a=saveopt data-id="${x.id}">Salvar</button><button class="btn s d" data-a=delopt data-id="${x.id}">Excluir</button></div></div>`;
  $('#app').innerHTML=`<div class="card f sb"><div><b>${esc(me.name||me.email)}</b><br><small>${{admin:'Administradora',seller:'Vendedora',view:'Somente visualizar'}[me.role]}</small></div><button class="btn s" data-a=sair>Sair</button></div>
  <h2>Encomendas em andamento <span class=tag>${open.length}</span></h2><small style="margin:0 4px">Ordenadas pela data de entrega.</small>
  ${open.map(oc).join('')||'<div class=card><b>Nenhuma encomenda por enquanto</b></div>'}
@@ -58,6 +59,15 @@ async function draw(){const adm=me.role=='admin',ed=adm||me.role=='seller';
   <div class="r g" data-w><b>Novo item</b><select name=k>${Object.keys(KN).map(k=>`<option value=${k}>${KN[k]}</option>`).join('')}</select><input name=nm placeholder="Nome"><input name=dt placeholder="Dimensão (só para tamanho, ex.: 20 cm · até 10 fatias)"><input name=pr inputmode=decimal placeholder="Preço"><button class="btn s" data-a=addopt>Adicionar</button></div></div>`:''}
  ${adm?`<h2>Equipe</h2><div class=card>${(s.data||[]).map(x=>`<div class="r g" data-w><span>${esc(x.name||'')} <small>${esc(x.email||'')}</small></span><div class="f w"><select name=r style="width:auto">${['view','seller','admin'].map(r=>`<option value=${r} ${x.role==r?'selected':''}>${{view:'Somente visualizar',seller:'Vendedora',admin:'Administradora'}[r]}</option>`).join('')}</select><label class=f><input type=checkbox name=ap ${x.approved?'checked':''}>Aprovada</label><button class="btn s" data-a=savestaff data-id="${x.user_id}">Salvar</button></div></div>`).join('')}</div>`:''}`}
 
+async function upload(t){const f=t.files[0];if(!f)return;const id=t.dataset.up,lb=t.closest('label');lb.firstChild.textContent='Enviando…';
+ try{const im=new Image();im.src=URL.createObjectURL(f);await im.decode();const k=Math.min(1,640/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');
+  cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+  const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.82));
+  const {error}=await sb.storage.from('cardapio').upload(id+'.jpg',blob,{upsert:true,contentType:'image/jpeg'});if(error)throw error;
+  const url=sb.storage.from('cardapio').getPublicUrl(id+'.jpg').data.publicUrl+'?v='+Date.now();
+  await sb.from('options').update({image:url}).eq('id',id)}
+ catch(e){alert('Não foi possível enviar a foto. Confira se o SQL de fotos foi executado.')}
+ draw()}
 const A={
  async entrar(){const {error}=await sb.auth.signInWithPassword({email:$('#em').value,password:$('#pw').value});error?$('#er').textContent='E-mail ou senha incorretos.':init()},
  async cad(){const {error}=await sb.auth.signUp({email:$('#em').value,password:$('#pw').value,options:{data:{name:$('#nmv').value}}});$('#er').textContent=error?error.message:'Cadastro solicitado. Aguarde a aprovação.'},
@@ -66,13 +76,14 @@ const A={
  async delord(a){if(!confirm('Excluir esta encomenda de vez? Não dá para desfazer.'))return;await sb.from('orders').delete().eq('id',a.dataset.id);draw()},
  async tog(a){await sb.from('options').update({available:a.dataset.v!='true'}).eq('id',a.dataset.id);draw()},
  async saveopt(a){const w=a.closest('[data-w]');const u={name:V(w,'nm').trim(),price:+V(w,'pr').replace(',','.')||0};if(w.querySelector('[name=dt]'))u.detail=V(w,'dt').trim();await sb.from('options').update(u).eq('id',a.dataset.id);draw()},
- async delopt(a){if(!confirm('Excluir este item do cardápio?'))return;await sb.from('options').delete().eq('id',a.dataset.id);draw()},
+ async delopt(a){if(!confirm('Excluir este item do cardápio?'))return;await sb.from('options').delete().eq('id',a.dataset.id);sb.storage.from('cardapio').remove([a.dataset.id+'.jpg']);draw()},
  async addopt(a){const w=a.closest('[data-w]');if(!V(w,'nm').trim())return;await sb.from('options').insert({kind:V(w,'k'),name:V(w,'nm').trim(),detail:V(w,'dt').trim(),price:+V(w,'pr').replace(',','.')||0});draw()},
  async savecfg(a){const w=a.closest('[data-w]');await sb.from('config').update({pix:V(w,'pix').trim(),whatsapp:V(w,'wa').replace(/\D/g,''),sinal:Math.min(100,Math.max(0,+V(w,'si')||0))}).eq('id',1);a.textContent='Salvo ✓'},
  async savestaff(a){const w=a.closest('[data-w]');await sb.from('staff').update({role:V(w,'r'),approved:w.querySelector('[name=ap]').checked}).eq('user_id',a.dataset.id);a.textContent='Salvo ✓'}};
 document.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(a)A[a.dataset.a](a)});
 document.addEventListener('change',async e=>{const t=e.target;
  if(t.id=='sp')return $('#pw').type=t.checked?'text':'password';
+ if(t.dataset.up)return upload(t);
  if(t.dataset.st){await sb.from('orders').update({status:t.value}).eq('id',t.dataset.st);draw()}});
 init();
 </script></body></html>
