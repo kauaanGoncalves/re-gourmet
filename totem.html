@@ -21,6 +21,7 @@ h1{margin:0 0 8px;font:italic 700 44px/1.1 'Playfair Display',serif}h2{margin:0 
 .tot{margin-left:auto;font-size:32px;font-weight:700;color:var(--p)}
 input,textarea{font:inherit;width:100%;padding:20px;border:3px solid var(--ln);border-radius:20px;font-size:28px;user-select:text;-webkit-user-select:text}
 .c{text-align:center}.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--ln)}
+.th{display:block;width:96px;height:96px;border-radius:18px;object-fit:cover;background:#fbe9f0;margin-bottom:10px}.th2{width:44px;height:44px;border-radius:10px;object-fit:cover;background:#fbe9f0;flex:none}
 </style></head>
 <body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -58,13 +59,13 @@ function draw(){const s=steps[st.s],pgw=Math.min(100,st.s/(steps.length-2)*100);
   ${q?`<p>Pague <b>${R(r.due)}</b> agora: aponte a câmera do app do seu banco.</p><div style="width:280px;margin:0 auto">${q}</div>`:`<p>Pague <b>${R(r.due)}</b> no balcão, informando o número do pedido.</p>`}
   <button class="btn s" style="margin-top:20px" data-a=novo>Novo pedido</button></div>`;rst();return}
  let b='',nx='Continuar';
- if(ttl[s]){b=`<h2>${ttl[s][0]}</h2><p class=s>${ttl[s][1]}</p><div class=tiles>${opts.filter(o=>o.kind==s).map(o=>`<button class="tile ${st.sel[s]==o.id?'on':''}" data-a=opt data-k="${s}" data-id="${o.id}">${esc(o.name)}<small>${o.detail?esc(o.detail)+' · ':''}${s=='tamanho'?R(o.price):(+o.price?'+'+R(o.price):'incluso')}</small></button>`).join('')||'<p>Em breve</p>'}</div>`;
+ if(ttl[s]){b=`<h2>${ttl[s][0]}</h2><p class=s>${ttl[s][1]}</p><div class=tiles>${opts.filter(o=>o.kind==s).map(o=>`<button class="tile ${st.sel[s]==o.id?'on':''}" data-a=opt data-k="${s}" data-id="${o.id}"><img class=th src="${esc(o.image||C.logo)}" alt="">${esc(o.name)}<small>${o.detail?esc(o.detail)+' · ':''}${s=='tamanho'?R(o.price):(+o.price?'+'+R(o.price):'incluso')}</small></button>`).join('')||'<p>Em breve</p>'}</div>`;
   nx=s=='cobertura'?(st.sel[s]?'Continuar':'Sem cobertura'):''}
  if(s=='desc'){b=`<h2>Conte como você imagina o bolo</h2><p class=s>Tema, frase, cores, decoração. Pode pular.</p><textarea id=ds rows=5 placeholder="Ex.: bolo de aniversário, tema unicórnio, escrito 'Parabéns Ana'">${esc(st.ds)}</textarea>`}
  if(s=='data')b=`<h2>Para quando é o bolo?</h2><p class=s>Data da entrega ou retirada</p><input id=dt type=date min="${new Date().toLocaleDateString('sv')}" value="${st.dt}">`;
  if(s=='dados')b=`<h2>Quase lá! Seus dados</h2><p class=s>Para avisarmos sobre o seu pedido</p><div style="display:grid;gap:14px"><input id=nm placeholder="Seu nome" value="${esc(st.nm)}" autocomplete=off><input id=ct placeholder="Telefone ou e-mail" value="${esc(st.ct)}" autocomplete=off></div>`;
  if(s=='pag'){b=`<h2>Sinal ou valor total?</h2><p class=s>Total do pedido: ${R(total())}</p><div class=tiles><button class=tile data-a=pay data-v=sinal>Sinal de ${sinal}%<small>${R(part())} agora</small></button><button class=tile data-a=pay data-v=total>Valor total<small>${R(total())} agora</small></button></div>`;nx=''}
- if(s=='met'){b=`<h2>Confira e escolha como pagar</h2>${items().map(o=>`<div class=row><span>${esc(o.name)}${o.detail?` <small>(${esc(o.detail)})</small>`:''}</span><span>${o.kind=='tamanho'?R(o.price):(+o.price?'+'+R(o.price):'')}</span></div>`).join('')}
+ if(s=='met'){b=`<h2>Confira e escolha como pagar</h2>${items().map(o=>`<div class=row><span style="display:flex;align-items:center;gap:10px"><img class=th2 src="${esc(o.image||C.logo)}" alt="">${esc(o.name)}${o.detail?` <small>(${esc(o.detail)})</small>`:''}</span><span>${o.kind=='tamanho'?R(o.price):(+o.price?'+'+R(o.price):'')}</span></div>`).join('')}
   <div class=row><span>Entrega/retirada</span><b>${st.dt.split('-').reverse().join('/')}</b></div><div class=row><span>Total</span><b>${R(total())}</b></div><div class=row style="color:var(--p);font-size:30px"><b>Pagar agora (${st.pay=='sinal'?'sinal '+sinal+'%':'total'})</b><b>${R(due())}</b></div>
   <div class=tiles style="margin-top:18px"><button class=tile data-a=met data-v=pix>Pix<small>QR code na tela</small></button><button class=tile data-a=met data-v=balcao>Pagar no balcão<small>Cartão ou dinheiro</small></button></div>`;nx=''}
  $('#app').innerHTML=`${hd}<div class=main>${b}</div><div class=bar>${st.s>1?'<button class="btn s" data-a=back>← Voltar</button>':''}<span class=tot>${R(total())}</span>${nx?`<button class=btn data-a=next ${valid()?'':'disabled'}>${nx} →</button>`:''}</div>`;
